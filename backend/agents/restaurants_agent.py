@@ -25,63 +25,65 @@ class RestaurantsAgent(BaseAgent):
         search_results = []
         if self.tavily:
             try:
+                # Reduced max_results to 3 to save input tokens
                 query = f"best restaurants to eat in {destination} local cuisine food"
-                search_response = self.tavily.search(query, max_results=5)
+                search_response = self.tavily.search(query, max_results=3)
                 search_results = search_response.get('results', [])
             except Exception as e:
                 print(f"Tavily search error: {e}")
         
+        # Trimmed context to 150 characters to save tokens
         web_context = "\n".join([
-            f"- {result.get('title', '')}: {result.get('content', '')[:200]}"
-            for result in search_results[:5]
+            f"- {result.get('title', '')}: {result.get('content', '')[:150]}"
+            for result in search_results[:3]
         ]) if search_results else "No web data available"
         
-        system_prompt = """You are a food and dining expert with extensive knowledge of restaurants worldwide.
-        Use web search results to provide accurate information about real restaurants.
-        Return ONLY valid JSON array, nothing else."""
+        # Added token-saving and anti-markdown instructions
+        system_prompt = (
+            "You are a food and dining expert with extensive knowledge of restaurants worldwide. "
+            "Use web search results to provide accurate information about real restaurants. "
+            "Return ONLY a valid raw JSON array. Be extremely concise to save tokens. "
+            "Do not wrap the output in markdown formatting or backticks."
+        )
         
+        # Capped to 5 restaurants, shortened descriptions, and limited specialties
         user_prompt = f"""Based on web search results, recommend restaurants in {destination} for {travelers} travelers.
 
-Web Search Results:
-{web_context}
+        Web Search Results:
+        {web_context}
 
-Budget: ${budget} total trip budget
-Preferences: {', '.join(interests)}
+        Budget: ${budget} total trip budget
+        Preferences: {', '.join(interests)}
 
-Create a JSON array of 6-8 restaurants across different budget ranges:
-[
-    {{
-        "name": "Restaurant name",
-        "cuisine": "type of cuisine",
-        "description": "what makes this place special, must-try dishes (2-3 sentences)",
-        "budget_level": "Budget/Mid-range/Fine Dining",
-        "avg_cost_per_person": "$10-20 or $25-50 or $60-100",
-        "location": "specific area/address",
-        "rating": 4.0-5.0,
-        "specialties": ["dish1", "dish2", "dish3"],
-        "atmosphere": "casual/romantic/family-friendly/upscale/traditional",
-        "best_time": "lunch/dinner/both/breakfast",
-        "reservation_needed": true or false,
-        "image_search": "restaurant name + city for image search",
-        "source_url": "if available from search or N/A"
-    }}
-]
+        Create a JSON array of EXACTLY 5 restaurants across different budget ranges:
+        [
+            {{
+                "name": "Restaurant name",
+                "cuisine": "type of cuisine",
+                "description": "1 short sentence about what makes it special. MAXIMUM 15 words.",
+                "budget_level": "Budget/Mid-range/Fine Dining",
+                "avg_cost_per_person": "$25-50",
+                "location": "specific area/address",
+                "rating": 4.5,
+                "specialties": ["dish1", "dish2"], // MAXIMUM 3 specialties
+                "atmosphere": "casual/romantic/family-friendly/upscale/traditional",
+                "best_time": "lunch/dinner/both/breakfast",
+                "reservation_needed": true,
+                "image_search": "restaurant name + city for image search",
+                "source_url": "url or N/A"
+            }}
+        ]
 
-Return ONLY the JSON array, no other text."""
+        Return ONLY the raw JSON array, no other text. Do not include ```json or ``` tags."""
         
         response = self.invoke(system_prompt, user_prompt)
         
         try:
-            response = response.strip()
-            if response.startswith("```json"):
-                response = response[7:]
-            if response.startswith("```"):
-                response = response[3:]
-            if response.endswith("```"):
-                response = response[:-3]
-            response = response.strip()
+            # Safer, cleaner markdown stripping logic
+            cleaned_response = response.strip()
+            cleaned_response = cleaned_response.replace("```json", "").replace("```", "").strip()
             
-            restaurants = json.loads(response)
+            restaurants = json.loads(cleaned_response)
             
             # Add image URLs from Google and Maps links
             for i, restaurant in enumerate(restaurants):
@@ -91,7 +93,10 @@ Return ONLY the JSON array, no other text."""
                 # Get image from Google Custom Search
                 restaurant_query = f"{restaurant.get('name', '')} {destination} restaurant food"
                 images = self.helper.search_images(restaurant_query)
-                restaurant['image_url'] = images[0] if images else f"https://source.unsplash.com/800x600/?{restaurant.get('cuisine', 'food')},restaurant"
+                
+                # Fixed deprecated Unsplash URL with a working static fallback image (nice restaurant interior)
+                fallback_img = "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80"
+                restaurant['image_url'] = images[0] if images else fallback_img
                 
                 # Add Google Maps link
                 restaurant['maps_link'] = self.helper.get_maps_link(restaurant.get('name', ''), destination)
@@ -99,4 +104,5 @@ Return ONLY the JSON array, no other text."""
             return restaurants
         except json.JSONDecodeError as e:
             print(f"JSON decode error in restaurants: {e}")
+            print(f"Response was: {response}")
             return []

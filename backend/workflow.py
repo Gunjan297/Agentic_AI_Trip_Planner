@@ -1,3 +1,5 @@
+import time
+import re
 from typing import TypedDict, Annotated
 from langgraph.graph import StateGraph, END
 from agents.extraction_agent import ExtractionAgent
@@ -51,7 +53,6 @@ class TravelPlanWorkflow:
         workflow.add_edge("find_hotels", "create_itinerary")
         workflow.add_edge("create_itinerary", END)
 
-
         return workflow.compile()
 
     def _extract_node(self, state:TravelPlanState) -> TravelPlanState:
@@ -71,6 +72,9 @@ class TravelPlanWorkflow:
     
     def _places_node(self, state: TravelPlanState) -> TravelPlanState:
         """Node for places agent"""
+        print("⏳ Pausing to respect API rate limits...")
+        time.sleep(5)  # <--- Added delay here
+        
         print("🏛️ Finding places to visit...")
         try:
             places = self.places_agent.find_places(state["travel_details"])
@@ -83,6 +87,9 @@ class TravelPlanWorkflow:
     
     def _restaurants_node(self, state: TravelPlanState) -> TravelPlanState:
         """Node for restaurants agent"""
+        print("⏳ Pausing to respect API rate limits...")
+        time.sleep(5)  # <--- Added delay here
+        
         print("🍽️ Finding restaurants...")
         try:
             restaurants = self.restaurants_agent.find_restaurants(state["travel_details"])
@@ -95,6 +102,9 @@ class TravelPlanWorkflow:
 
     def _hotels_node(self, state: TravelPlanState) -> TravelPlanState:
         """Node for hotels agent"""
+        print("⏳ Pausing to respect API rate limits...")
+        time.sleep(5)  # <--- Added delay here
+        
         print("🏨 Finding hotels...")
         try:
             hotels = self.hotels_agent.find_hotels(state["travel_details"])
@@ -107,6 +117,9 @@ class TravelPlanWorkflow:
     
     def _itinerary_node(self, state: TravelPlanState) -> TravelPlanState:
         """Node for itinerary agent"""
+        print("⏳ Pausing to respect API rate limits...")
+        time.sleep(5)  # <--- Added delay here
+        
         print("📅 Creating day-by-day itinerary...")
         try:
             itinerary = self.itinerary_agent.create_itinerary(
@@ -126,8 +139,6 @@ class TravelPlanWorkflow:
         return state
 
     def _calculate_budget(self, state: TravelPlanState) -> dict:
-        import re
-
         def extract_cost(cost_str: str) -> float:
             """Extract numeric cost from string like '$50-100' or '$50'"""
             if not cost_str or cost_str == "Free" or cost_str == "N/A":
@@ -141,7 +152,6 @@ class TravelPlanWorkflow:
                 return float(numbers[0])
             return 0
         
-
         # Calculate accommodation cost
         hotels = state.get("hotels", [])
         hotel_costs = []
@@ -223,6 +233,3 @@ class TravelPlanWorkflow:
             "budget_breakdown": final_state.get("budget_breakdown", {}),
             "error": final_state.get("error")
         }
-
-
-            

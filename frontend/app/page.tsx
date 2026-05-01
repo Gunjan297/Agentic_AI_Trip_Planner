@@ -243,15 +243,15 @@ export default function Home() {
                 <div className="space-y-3">
                   <div className="flex justify-between items-center">
                     <span className="text-sm">Accommodation</span>
-                    <span className="font-semibold">${travelPlan.budget_breakdown.accommodation.toFixed(2)}</span>
+                    <span className="font-semibold">${travelPlan?.budget_breakdown?.accommodation ? travelPlan.budget_breakdown.accommodation.toFixed(2) : "0.00"}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-sm">Food & Dining</span>
-                    <span className="font-semibold">${travelPlan.budget_breakdown.food.toFixed(2)}</span>
+                    <span className="font-semibold">${travelPlan?.budget_breakdown?.food ? travelPlan.budget_breakdown.food.toFixed(2) : "0.00"}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-sm">Activities & Attractions</span>
-                    <span className="font-semibold">${travelPlan.budget_breakdown.activities.toFixed(2)}</span>
+                    <span className="font-semibold">${travelPlan?.budget_breakdown?.activities ? travelPlan.budget_breakdown.activities.toFixed(2) : "0.00"}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-sm">Transportation</span>
