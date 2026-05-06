@@ -1,80 +1,350 @@
+# import time
+# import re
+# from typing import TypedDict, Annotated
+# from langgraph.graph import StateGraph, END
+# from agents.extraction_agent import ExtractionAgent
+# from agents.place_agent import PlaceAgent
+# from agents.restaurants_agent import RestaurantsAgent
+# from agents.hotels_agent import HotelsAgent
+# from agents.itinerary_agent import ItineraryAgent
+
+# class TravelPlanState(TypedDict):
+#     """State object for the travel planning workflow"""
+#     user_input: str
+#     travel_details: dict
+#     places: list
+#     restaurants: list
+#     hotels: list
+#     itinerary: list
+#     budget_breakdown: dict
+#     error: str | None
+
+# class TravelPlanWorkflow:
+#     """LangGraph workflow orchestrating multiple agents"""
+    
+#     def __init__(self):
+#         self.extraction_agent = ExtractionAgent()
+#         self.places_agent = PlaceAgent()
+#         self.restaurants_agent = RestaurantsAgent()
+#         self.hotels_agent = HotelsAgent()
+#         self.itinerary_agent = ItineraryAgent()
+        
+#         # Build the workflow graph
+#         self.workflow = self._build_workflow()
+
+#     def _build_workflow(self) -> StateGraph:
+#         """Build the langgraph workflow"""
+
+#         # create a graph
+#         workflow = StateGraph(TravelPlanState)
+        
+#         # node for agents
+#         workflow.add_node("extract", self._extract_node)
+#         workflow.add_node("find_places", self._places_node)
+#         workflow.add_node("find_restaurants", self._restaurants_node)
+#         workflow.add_node("find_hotels", self._hotels_node)
+#         workflow.add_node("create_itinerary", self._itinerary_node)
+
+#         # define worflow edges
+#         workflow.set_entry_point("extract")
+#         workflow.add_edge("extract", "find_places")
+#         workflow.add_edge("find_places", "find_restaurants")
+#         workflow.add_edge("find_restaurants", "find_hotels")
+#         workflow.add_edge("find_hotels", "create_itinerary")
+#         workflow.add_edge("create_itinerary", END)
+
+#         return workflow.compile()
+
+#     def _extract_node(self, state:TravelPlanState) -> TravelPlanState:
+#         """Node for extraction agent"""
+#         print("Extracting travel details")
+
+#         try:
+#             travel_details = self.extraction_agent.extract_details(state['user_input'])
+#             print("🧠 Extracted raw:", travel_details)
+#             state['travel_details'] = travel_details
+#             print(f"✅ Extracted: {travel_details.get('destination')} - {travel_details.get('duration')} days")
+#         except Exception as e:
+#             print(f"❌ Extraction error: {e}")
+#             state['error'] = str(e)
+
+#         return state
+    
+#     def _places_node(self, state: TravelPlanState) -> TravelPlanState:
+#         """Node for places agent"""
+#         print("⏳ Pausing to respect API rate limits...")
+#         time.sleep(5)  # <--- Added delay here
+        
+#         print("🏛️ Finding places to visit...")
+#         try:
+#             places = self.places_agent.find_places(state["travel_details"])
+#             state["places"] = places
+#             print(f"✅ Found {len(places)} places")
+#         except Exception as e:
+#             print(f"❌ Places error: {e}")
+#             state["places"] = []
+#         return state
+    
+#     def _restaurants_node(self, state: TravelPlanState) -> TravelPlanState:
+#         """Node for restaurants agent"""
+#         print("⏳ Pausing to respect API rate limits...")
+#         time.sleep(5)  # <--- Added delay here
+        
+#         print("🍽️ Finding restaurants...")
+#         try:
+#             restaurants = self.restaurants_agent.find_restaurants(state["travel_details"])
+#             state["restaurants"] = restaurants
+#             print(f"✅ Found {len(restaurants)} restaurants")
+#         except Exception as e:
+#             print(f"❌ Restaurants error: {e}")
+#             state["restaurants"] = []
+#         return state
+
+#     def _hotels_node(self, state: TravelPlanState) -> TravelPlanState:
+#         """Node for hotels agent"""
+#         print("⏳ Pausing to respect API rate limits...")
+#         time.sleep(5)  # <--- Added delay here
+        
+#         print("🏨 Finding hotels...")
+#         try:
+#             hotels = self.hotels_agent.find_hotels(state["travel_details"])
+#             state["hotels"] = hotels
+#             print(f"✅ Found {len(hotels)} hotels")
+#         except Exception as e:
+#             print(f"❌ Hotels error: {e}")
+#             state["hotels"] = []
+#         return state
+    
+#     def _itinerary_node(self, state: TravelPlanState) -> TravelPlanState:
+#         """Node for itinerary agent"""
+#         print("⏳ Pausing to respect API rate limits...")
+#         time.sleep(5)  # <--- Added delay here
+        
+#         print("📅 Creating day-by-day itinerary...")
+#         try:
+#             itinerary = self.itinerary_agent.create_itinerary(
+#                 state["travel_details"],
+#                 state["places"],
+#                 state["restaurants"]
+#             )
+#             state["itinerary"] = itinerary
+#             print(f"✅ Created {len(itinerary)} day itinerary")
+            
+#             # Calculate budget breakdown
+#             state["budget_breakdown"] = self._calculate_budget(state)
+#             print(f"💰 Budget breakdown calculated")
+#         except Exception as e:
+#             print(f"❌ Itinerary error: {e}")
+#             state["itinerary"] = []
+#         return state
+
+#     def _calculate_budget(self, state: TravelPlanState) -> dict:
+#         def extract_cost(cost_str: str) -> float:
+#             """Extract numeric cost from string like '$50-100' or '$50'"""
+#             if not cost_str or cost_str == "Free" or cost_str == "N/A":
+#                 return 0
+#             # Find all numbers in the string
+#             numbers = re.findall(r'\d+', str(cost_str))
+#             if numbers:
+#                 # Take the average if range, otherwise first number
+#                 if len(numbers) >= 2:
+#                     return (float(numbers[0]) + float(numbers[1])) / 2
+#                 return float(numbers[0])
+#             return 0
+        
+#         # Calculate accommodation cost
+#         hotels = state.get("hotels", [])
+#         hotel_costs = []
+#         for hotel in hotels:
+#             total_cost = extract_cost(hotel.get("total_estimated", "0"))
+#             hotel_costs.append(total_cost)
+        
+#         accommodation_cost = min(hotel_costs) if hotel_costs else 0
+        
+#         # Calculate food cost from itinerary
+#         food_cost = 0
+#         itinerary = state.get("itinerary", [])
+#         for day in itinerary:
+#             food_cost += extract_cost(day.get("estimated_cost", "0"))
+        
+#         # Calculate activities/entry fees cost
+#         activities_cost = 0
+#         places = state.get("places", [])
+#         for place in places:
+#             activities_cost += extract_cost(place.get("entry_fee", "0"))
+        
+#         # Estimate transportation (10-15% of budget)
+#         budget = state.get("travel_details", {}).get("budget", 2000)
+#         transportation_cost = budget * 0.12
+        
+#         # Miscellaneous (5-10% of budget)
+#         miscellaneous_cost = budget * 0.08
+
+#         total_estimated = (
+#             accommodation_cost +
+#             food_cost +
+#             activities_cost +
+#             transportation_cost +
+#             miscellaneous_cost
+#         )
+        
+#         remaining_budget = budget - total_estimated
+        
+#         return {
+#             "accommodation": round(accommodation_cost, 2),
+#             "food": round(food_cost, 2),
+#             "activities": round(activities_cost, 2),
+#             "transportation": round(transportation_cost, 2),
+#             "miscellaneous": round(miscellaneous_cost, 2),
+#             "total_estimated": round(total_estimated, 2),
+#             "user_budget": budget,
+#             "remaining": round(remaining_budget, 2),
+#             "within_budget": remaining_budget >= 0
+#         }
+    
+
+#     def plan_travel(self, user_input:str) -> dict:
+#         """Execute the full travel planning workflow"""
+#         print(f"\n🚀 Starting travel planning workflow...")
+#         print(f"📝 User input: {user_input[:100]}...")
+        
+#         # Initialize state
+#         initial_state = {
+#             "user_input": user_input,
+#             "travel_details": {},
+#             "places": [],
+#             "restaurants": [],
+#             "hotels": [],
+#             "itinerary": [],
+#             "budget_breakdown": {},
+#             "error": None
+#         }
+
+#         # execute the workflow
+#         final_state = self.workflow.invoke(initial_state)
+
+#         print(f"\n✅ Workflow complete!")
+#         return {
+#             "travel_details": final_state.get("travel_details", {}),
+#             "places": final_state.get("places", []),
+#             "restaurants": final_state.get("restaurants", []),
+#             "hotels": final_state.get("hotels", []),
+#             "itinerary": final_state.get("itinerary", []),
+#             "budget_breakdown": final_state.get("budget_breakdown", {}),
+#             "error": final_state.get("error")
+#         }
+
+
+
 import time
 import re
-from typing import TypedDict, Annotated
+from typing import TypedDict
 from langgraph.graph import StateGraph, END
+
 from agents.extraction_agent import ExtractionAgent
 from agents.place_agent import PlaceAgent
 from agents.restaurants_agent import RestaurantsAgent
 from agents.hotels_agent import HotelsAgent
 from agents.itinerary_agent import ItineraryAgent
+from agents.flights_agent import FlightsAgent
+from agents.service_agent import ServiceFinderAgent
+from agents.emergency_agent import EmergencyAgent
 
 class TravelPlanState(TypedDict):
     """State object for the travel planning workflow"""
     user_input: str
     travel_details: dict
+    flights: list
     places: list
     restaurants: list
     hotels: list
+    services: list       # Added for ServiceFinderAgent
+    emergency: dict      # Added for EmergencyAgent
     itinerary: list
     budget_breakdown: dict
     error: str | None
 
+
 class TravelPlanWorkflow:
     """LangGraph workflow orchestrating multiple agents"""
-    
+
     def __init__(self):
         self.extraction_agent = ExtractionAgent()
+        self.flights_agent = FlightsAgent()
         self.places_agent = PlaceAgent()
         self.restaurants_agent = RestaurantsAgent()
         self.hotels_agent = HotelsAgent()
+        self.service_agent = ServiceFinderAgent()  # Initialize new agent
+        self.emergency_agent = EmergencyAgent()    # Initialize new agent
         self.itinerary_agent = ItineraryAgent()
-        
+
         # Build the workflow graph
         self.workflow = self._build_workflow()
 
     def _build_workflow(self) -> StateGraph:
         """Build the langgraph workflow"""
-
-        # create a graph
         workflow = StateGraph(TravelPlanState)
-        
-        # node for agents
+
+        # Nodes
         workflow.add_node("extract", self._extract_node)
+        workflow.add_node("find_flights", self._flights_node)
         workflow.add_node("find_places", self._places_node)
         workflow.add_node("find_restaurants", self._restaurants_node)
         workflow.add_node("find_hotels", self._hotels_node)
+        workflow.add_node("find_services", self._services_node)       # New node
+        workflow.add_node("find_emergency", self._emergency_node)     # New node
         workflow.add_node("create_itinerary", self._itinerary_node)
 
-        # define worflow edges
+        # Edges
         workflow.set_entry_point("extract")
-        workflow.add_edge("extract", "find_places")
+        workflow.add_edge("extract", "find_flights")
+        workflow.add_edge("find_flights", "find_places")
         workflow.add_edge("find_places", "find_restaurants")
         workflow.add_edge("find_restaurants", "find_hotels")
-        workflow.add_edge("find_hotels", "create_itinerary")
+        workflow.add_edge("find_hotels", "find_services")
+        workflow.add_edge("find_services", "find_emergency")
+        workflow.add_edge("find_emergency", "create_itinerary")
         workflow.add_edge("create_itinerary", END)
 
         return workflow.compile()
 
-    def _extract_node(self, state:TravelPlanState) -> TravelPlanState:
+    def _extract_node(self, state: TravelPlanState) -> TravelPlanState:
         """Node for extraction agent"""
         print("Extracting travel details")
 
         try:
-            travel_details = self.extraction_agent.extract_details(state['user_input'])
+            travel_details = self.extraction_agent.extract_details(state["user_input"])
             print("🧠 Extracted raw:", travel_details)
-            state['travel_details'] = travel_details
-            print(f"✅ Extracted: {travel_details.get('destination')} - {travel_details.get('duration')} days")
+            state["travel_details"] = travel_details
+            print(
+                f"✅ Extracted: {travel_details.get('destination')} - "
+                f"{travel_details.get('duration')} days"
+            )
         except Exception as e:
             print(f"❌ Extraction error: {e}")
-            state['error'] = str(e)
+            state["error"] = str(e)
 
         return state
-    
+
+    def _flights_node(self, state: TravelPlanState) -> TravelPlanState:
+        """Node for flights agent"""
+        print("✈️ Finding flights...")
+
+        try:
+            flights = self.flights_agent.find_flights(state["travel_details"])
+            state["flights"] = flights
+            print(f"✅ Found {len(flights)} flights")
+        except Exception as e:
+            print(f"❌ Flights error: {e}")
+            state["flights"] = []
+
+        return state
+
     def _places_node(self, state: TravelPlanState) -> TravelPlanState:
         """Node for places agent"""
         print("⏳ Pausing to respect API rate limits...")
-        time.sleep(5)  # <--- Added delay here
-        
+        time.sleep(5)
+
         print("🏛️ Finding places to visit...")
         try:
             places = self.places_agent.find_places(state["travel_details"])
@@ -84,12 +354,12 @@ class TravelPlanWorkflow:
             print(f"❌ Places error: {e}")
             state["places"] = []
         return state
-    
+
     def _restaurants_node(self, state: TravelPlanState) -> TravelPlanState:
         """Node for restaurants agent"""
         print("⏳ Pausing to respect API rate limits...")
-        time.sleep(5)  # <--- Added delay here
-        
+        time.sleep(5)
+
         print("🍽️ Finding restaurants...")
         try:
             restaurants = self.restaurants_agent.find_restaurants(state["travel_details"])
@@ -103,8 +373,8 @@ class TravelPlanWorkflow:
     def _hotels_node(self, state: TravelPlanState) -> TravelPlanState:
         """Node for hotels agent"""
         print("⏳ Pausing to respect API rate limits...")
-        time.sleep(5)  # <--- Added delay here
-        
+        time.sleep(5)
+
         print("🏨 Finding hotels...")
         try:
             hotels = self.hotels_agent.find_hotels(state["travel_details"])
@@ -114,12 +384,40 @@ class TravelPlanWorkflow:
             print(f"❌ Hotels error: {e}")
             state["hotels"] = []
         return state
-    
+
+    # --- New Service Node ---
+    def _services_node(self, state: TravelPlanState) -> TravelPlanState:
+        print("⏳ Pausing to respect API rate limits...")
+        time.sleep(5)
+        print("🏥 Finding nearby essential services...")
+        try:
+            services = self.service_agent.find_services(state["travel_details"])
+            state["services"] = services
+            print(f"✅ Found {len(services)} essential services")
+        except Exception as e:
+            print(f"❌ Services error: {e}")
+            state["services"] = []
+        return state
+
+    # --- New Emergency Node ---
+    def _emergency_node(self, state: TravelPlanState) -> TravelPlanState:
+        print("⏳ Pausing to respect API rate limits...")
+        time.sleep(5)
+        print("🚨 Gathering emergency contacts...")
+        try:
+            emergency = self.emergency_agent.get_emergency_info(state["travel_details"])
+            state["emergency"] = emergency
+            print(f"✅ Emergency info gathered")
+        except Exception as e:
+            print(f"❌ Emergency info error: {e}")
+            state["emergency"] = {}
+        return state
+
     def _itinerary_node(self, state: TravelPlanState) -> TravelPlanState:
         """Node for itinerary agent"""
         print("⏳ Pausing to respect API rate limits...")
-        time.sleep(5)  # <--- Added delay here
-        
+        time.sleep(5)
+
         print("📅 Creating day-by-day itinerary...")
         try:
             itinerary = self.itinerary_agent.create_itinerary(
@@ -129,10 +427,10 @@ class TravelPlanWorkflow:
             )
             state["itinerary"] = itinerary
             print(f"✅ Created {len(itinerary)} day itinerary")
-            
+
             # Calculate budget breakdown
             state["budget_breakdown"] = self._calculate_budget(state)
-            print(f"💰 Budget breakdown calculated")
+            print("💰 Budget breakdown calculated")
         except Exception as e:
             print(f"❌ Itinerary error: {e}")
             state["itinerary"] = []
@@ -143,40 +441,38 @@ class TravelPlanWorkflow:
             """Extract numeric cost from string like '$50-100' or '$50'"""
             if not cost_str or cost_str == "Free" or cost_str == "N/A":
                 return 0
-            # Find all numbers in the string
-            numbers = re.findall(r'\d+', str(cost_str))
+            numbers = re.findall(r"\d+", str(cost_str))
             if numbers:
-                # Take the average if range, otherwise first number
                 if len(numbers) >= 2:
                     return (float(numbers[0]) + float(numbers[1])) / 2
                 return float(numbers[0])
             return 0
-        
+
         # Calculate accommodation cost
         hotels = state.get("hotels", [])
         hotel_costs = []
         for hotel in hotels:
             total_cost = extract_cost(hotel.get("total_estimated", "0"))
             hotel_costs.append(total_cost)
-        
+
         accommodation_cost = min(hotel_costs) if hotel_costs else 0
-        
+
         # Calculate food cost from itinerary
         food_cost = 0
         itinerary = state.get("itinerary", [])
         for day in itinerary:
             food_cost += extract_cost(day.get("estimated_cost", "0"))
-        
+
         # Calculate activities/entry fees cost
         activities_cost = 0
         places = state.get("places", [])
         for place in places:
             activities_cost += extract_cost(place.get("entry_fee", "0"))
-        
+
         # Estimate transportation (10-15% of budget)
         budget = state.get("travel_details", {}).get("budget", 2000)
         transportation_cost = budget * 0.12
-        
+
         # Miscellaneous (5-10% of budget)
         miscellaneous_cost = budget * 0.08
 
@@ -187,9 +483,9 @@ class TravelPlanWorkflow:
             transportation_cost +
             miscellaneous_cost
         )
-        
+
         remaining_budget = budget - total_estimated
-        
+
         return {
             "accommodation": round(accommodation_cost, 2),
             "food": round(food_cost, 2),
@@ -201,34 +497,39 @@ class TravelPlanWorkflow:
             "remaining": round(remaining_budget, 2),
             "within_budget": remaining_budget >= 0
         }
-    
 
-    def plan_travel(self, user_input:str) -> dict:
+    def plan_travel(self, user_input: str) -> dict:
         """Execute the full travel planning workflow"""
         print(f"\n🚀 Starting travel planning workflow...")
         print(f"📝 User input: {user_input[:100]}...")
-        
+
         # Initialize state
         initial_state = {
             "user_input": user_input,
             "travel_details": {},
+            "flights": [],
             "places": [],
             "restaurants": [],
             "hotels": [],
+            "services": [],      # Match new state schema
+            "emergency": {},     # Match new state schema
             "itinerary": [],
             "budget_breakdown": {},
             "error": None
         }
 
-        # execute the workflow
+        # Execute the workflow
         final_state = self.workflow.invoke(initial_state)
 
         print(f"\n✅ Workflow complete!")
         return {
             "travel_details": final_state.get("travel_details", {}),
+            "flights": final_state.get("flights", []),
             "places": final_state.get("places", []),
             "restaurants": final_state.get("restaurants", []),
             "hotels": final_state.get("hotels", []),
+            "services": final_state.get("services", []),      # Return new data
+            "emergency": final_state.get("emergency", {}),    # Return new data
             "itinerary": final_state.get("itinerary", []),
             "budget_breakdown": final_state.get("budget_breakdown", {}),
             "error": final_state.get("error")

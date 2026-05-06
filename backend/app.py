@@ -2,6 +2,7 @@ import json
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from workflow import TravelPlanWorkflow
+from agents.elderly_agent import ElderlyAgent
 from dotenv import load_dotenv
 load_dotenv()
 
@@ -20,6 +21,7 @@ def add_cors(resp):
 
 workflow = TravelPlanWorkflow()
 
+elderly_agent = ElderlyAgent()
 
 @app.route("/api/plan_travel", methods=["OPTIONS", "POST"])
 def Home():
@@ -42,6 +44,31 @@ def Home():
 
     except Exception as e:
         return jsonify({'error':str(e)}), 500
+
+
+@app.route("/api/plan_elderly_travel", methods=["OPTIONS", "POST"])
+def elderly_travel():
+    if request.method == "OPTIONS":
+        return "", 204
+
+    try:
+        data = request.get_json()
+        user_input = data.get("user_input")
+
+        if not user_input:
+            return jsonify({"error": "User input is required"}), 400
+
+        print("👴 Elderly travel request:", user_input)
+
+        result = elderly_agent.create_elderly_plan(user_input)
+
+        print("✅ RESULT:", result)
+
+        return jsonify(result), 200
+
+    except Exception as e:
+        print("❌ ELDERLY API ERROR:", str(e))  # 🔥 IMPORTANT
+        return jsonify({"error": str(e)}), 500
 
 
 if __name__ == '__main__':
